@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instalar dependências
-        run: pip install pyinstaller cryptography
+        run: pip install pyinstaller cryptography pyodbc oracledb "psycopg[binary]"
       - name: Testes (camada TOTVS)
         run: python test_totvs.py
       - name: Build (PyInstaller)

@@ -1,1 +1,4 @@
 cryptography>=42
+# Minutor AI (opcional — só o driver do banco do cliente): consultas SOMENTE LEITURA
+# SQL Server: pyodbc (+ "ODBC Driver 18 for SQL Server" instalado no servidor)
+# Oracle: oracledb   |   PostgreSQL: psycopg[binary]

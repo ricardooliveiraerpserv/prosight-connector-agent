@@ -1,7 +1,7 @@
 # PyInstaller spec — gera um executável standalone (sem exigir Python no cliente).
 # IMPORTANTE: PyInstaller é por-plataforma → para gerar prosight-connector.exe (Windows),
 # rode ESTE spec NUMA MÁQUINA WINDOWS:
-#   pip install pyinstaller cryptography
+#   pip install pyinstaller cryptography pyodbc oracledb "psycopg[binary]"
 #   pyinstaller prosight-connector.spec
 # O binário sai em dist/prosight-connector.exe
 
@@ -12,7 +12,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[],
-    hiddenimports=['cryptography', 'totvs', 'ai_sql'],
+    hiddenimports=['cryptography', 'totvs', 'ai_sql', 'pyodbc', 'oracledb', 'psycopg', 'psycopg_binary'],
     hookspath=[],
     runtime_hooks=[],
     excludes=[],
