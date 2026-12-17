@@ -56,7 +56,7 @@ jobs:
         run: |
           mkdir -p out
           zip -j out/prosight-connector-src.zip \
-            prosight_connector.py totvs.py requirements.txt config.example.json \
+            prosight_connector.py totvs.py ai_sql.py requirements.txt config.example.json \
             INSTALL-ONPREM.md INSTALL-LINUX.md ONBOARDING.md README.md
       - name: Anexar fonte ao Release (só em tag v*)
         if: startsWith(github.ref, 'refs/tags/v')

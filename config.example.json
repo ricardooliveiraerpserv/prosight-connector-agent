@@ -1,7 +1,6 @@
 {
   "_comment": "Copie para config.json. Duas formas de informar os AppServers: (1) camada TOTVS (descoberta REAL do appserver.ini — recomendado); (2) lista manual em 'appservers'. Se 'totvs.appserver_ini' existir e for legível, a descoberta REAL vence. Funciona em Windows E Linux.",
   "base": "https://minutor-backend-homolog.onrender.com/api/v1",
-
   "totvs": {
     "_comment": "Descoberta REAL: lê o appserver.ini, checa 'up' por porta e faz hash do .rpo do disco. start/stop/restart controlam o serviço: Windows via 'sc', Linux via 'systemctl' (unit = service_prefix + nome do AppServer). service_manager: auto|windows|systemd (auto = decide pelo SO).",
     "_windows_example": "D:\\TOTVS\\PROJETOS\\Promax_Producao\\appserver.ini",
@@ -12,9 +11,27 @@
     "service_prefix": "Protheus_",
     "service_manager": "auto"
   },
-
+  "database": {
+    "_comment": "OPCIONAL — Minutor AI (Investigador IA): consultas SOMENTE LEITURA. Use um usuário de banco criado pelo cliente SÓ com SELECT. engine: mssql (pyodbc; dsn = string ODBC completa com usuário/senha) | oracle (oracledb; dsn = host:porta/servico) | postgres (psycopg). Sem esta seção, o agente recusa as consultas.",
+    "engine": "mssql",
+    "dsn": "DRIVER={ODBC Driver 18 for SQL Server};SERVER=127.0.0.1;DATABASE=PROTHEUS;UID=protheus_ro;PWD=<senha>;TrustServerCertificate=yes",
+    "user": "",
+    "password": "",
+    "timeout_s": 30
+  },
+  "command_poll_s": 3,
   "appservers": [
-    { "name": "APP01", "version": "12.1.2410", "build": "9999", "patch": "12" },
-    { "name": "APP02", "version": "12.1.2410", "build": "9999", "patch": "12" }
+    {
+      "name": "APP01",
+      "version": "12.1.2410",
+      "build": "9999",
+      "patch": "12"
+    },
+    {
+      "name": "APP02",
+      "version": "12.1.2410",
+      "build": "9999",
+      "patch": "12"
+    }
   ]
 }
