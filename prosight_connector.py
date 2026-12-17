@@ -528,8 +528,16 @@ def cmd_run(base, st, interval, once=False):
             "agent_reported_status": "ok",
         }
         t0 = time.time()
-        status, resp = signed_request(base, st, "POST", "/connector/heartbeat", body)
         stamp = time.strftime("%H:%M:%S")
+        try:
+            status, resp = signed_request(base, st, "POST", "/connector/heartbeat", body)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            # Rede/servidor fora (deploy, queda, reset): o agente NÃO pode morrer — tenta de novo no próximo ciclo.
+            print(f"[{stamp}] heartbeat sem conexão: {e} — nova tentativa em {interval}s")
+            if once:
+                return 1
+            time.sleep(interval)
+            continue
         if status == 200:
             print(f"[{stamp}] heartbeat ok (server_time={resp.get('server_time')})")
         else:
@@ -540,13 +548,13 @@ def cmd_run(base, st, interval, once=False):
         try:
             while poll_operations(base, st):
                 pass
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, OSError, ValueError) as e:
             print(f"[{stamp}] poll de operações falhou: {e}")
         # Patch (execução governada) — short-poll.
         try:
             while poll_patch(base, st):
                 pass
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, OSError, ValueError) as e:
             print(f"[{stamp}] poll de patch falhou: {e}")
         # Comandos até o próximo heartbeat: long-poll quando o servidor segura a conexão; quando ele responde na
         # hora (204 imediato), repete a cada `command_poll_s` (config.json, padrão 3 s) — consultas do Minutor AI
@@ -556,7 +564,7 @@ def cmd_run(base, st, interval, once=False):
             p0 = time.time()
             try:
                 got = poll_commands(base, st)
-            except urllib.error.URLError as e:
+            except (urllib.error.URLError, OSError, ValueError) as e:
                 print(f"[{stamp}] poll de comandos falhou: {e}")
                 got = False
             if not got:
