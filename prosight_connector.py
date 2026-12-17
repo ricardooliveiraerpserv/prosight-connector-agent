@@ -42,7 +42,7 @@ from urllib.parse import urlparse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-AGENT_VERSION = "ref-1.0.0"
+AGENT_VERSION = "ref-1.1.0"
 DEFAULT_BASE = "https://minutor-backend-homolog.onrender.com/api/v1"
 STATE_FILE = os.environ.get("PROSIGHT_STATE", "state.json")
 
@@ -317,6 +317,21 @@ def handle_command(base, st, cmd):
     # ACK (claimed→running) — opcional, mas deixa o estado explícito no Prosight.
     signed_request(base, st, "POST", f"/connector/commands/{cid}/ack", {"claim_token": ctoken})
     t0 = time.time()
+    if ctype == "ai_sql_readonly":
+        # Minutor AI: SELECT somente leitura → linhas voltam por /ai-result (o /result não aceita dados).
+        import ai_sql
+        body = {"claim_token": ctoken}
+        try:
+            out = ai_sql.run_readonly(_load_config(), cmd.get("params") or {})
+            body.update({"outcome": "ok", "duration_ms": out["duration_ms"], "columns": out["columns"],
+                         "rows": out["rows"], "truncated": out["truncated"]})
+            info = f"{len(out['rows'])} linha(s)"
+        except Exception as e:  # noqa: BLE001 — qualquer falha vira 'fail' com a mensagem (sem stack)
+            body.update({"outcome": "fail", "duration_ms": int((time.time() - t0) * 1000), "error": str(e)[:900]})
+            info = f"erro: {str(e)[:120]}"
+        rs, rr = signed_request(base, st, "POST", f"/connector/commands/{cid}/ai-result", body)
+        print(f"[{stamp}] ai_sql_readonly #{cid} → {body['outcome']} · {info} (HTTP {rs})")
+        return
     if ctype == "collect_inventory_now":
         status, _ = cmd_inventory(base, st, trigger={"type": "command", "command_id": cid})
         outcome = "ok" if status in (200, 201) else "fail"
@@ -533,16 +548,21 @@ def cmd_run(base, st, interval, once=False):
                 pass
         except urllib.error.URLError as e:
             print(f"[{stamp}] poll de patch falhou: {e}")
-        # Long-poll de comandos (segura até ~25s); se veio comando, drena mais um.
-        try:
-            if poll_commands(base, st):
-                poll_commands(base, st)
-        except urllib.error.URLError as e:
-            print(f"[{stamp}] poll de comandos falhou: {e}")
-        # Completa a cadência do heartbeat (o long-poll já consumiu parte do intervalo).
-        rest = interval - (time.time() - t0)
-        if rest > 0:
-            time.sleep(rest)
+        # Comandos até o próximo heartbeat: long-poll quando o servidor segura a conexão; quando ele responde na
+        # hora (204 imediato), repete a cada `command_poll_s` (config.json, padrão 3 s) — consultas do Minutor AI
+        # esperam a resposta, então não podem aguardar o heartbeat seguinte.
+        step = max(1.0, float(_load_config().get("command_poll_s") or 3))
+        while time.time() - t0 < interval:
+            p0 = time.time()
+            try:
+                got = poll_commands(base, st)
+            except urllib.error.URLError as e:
+                print(f"[{stamp}] poll de comandos falhou: {e}")
+                got = False
+            if not got:
+                wait = min(step - (time.time() - p0), interval - (time.time() - t0))
+                if wait > 0:
+                    time.sleep(wait)
 
 
 def main():
